@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Professional Quiz App</title>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    
+    <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore-compat.js"></script>
+
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            color: #333;
+        }
+
+        .screen {
+            background-color: white;
+            padding: 30px 25px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+            width: 85%;
+            max-width: 400px;
+            text-align: center;
+            display: none; 
+            position: relative;
+        }
+
+        #login-screen { display: block; }
+
+        h1, h2 { color: #2c3e50; margin-bottom: 10px; }
+
+        .wallet-box {
+            background: linear-gradient(to right, #f1c40f, #f39c12);
+            color: #fff;
+            padding: 12px;
+            border-radius: 12px;
+            font-size: 18px;
+            font-weight: bold;
+            margin: 15px 0;
+            box-shadow: 0 4px 10px rgba(241, 196, 15, 0.3);
+        }
+
+        .menu-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .menu-card {
+            background: #f8f9fa;
+            border: 2px solid #e9ecef;
+            padding: 20px 10px;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: bold;
+            color: #34495e;
+        }
+
+        .menu-card i { font-size: 30px; margin-bottom: 10px; }
+        #card-play i { color: #e74c3c; }
+        #card-redeem i { color: #27ae60; }
+        #card-profile i { color: #8e44ad; }
+
+        .menu-card:hover { transform: translateY(-5px); box-shadow: 0 8px 15px rgba(0,0,0,0.1); }
+        .menu-card:active { transform: translateY(2px); }
+
+        button {
+            background: linear-gradient(to right, #3498db, #2980b9);
+            color: white;
+            padding: 14px 20px;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 15px;
+            width: 100%;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(52, 152, 219, 0.4);
+        }
+
+        button:hover { transform: translateY(-3px); box-shadow: 0 6px 20px rgba(52, 152, 219, 0.6); }
+        button:active { transform: translateY(1px); }
+
+        .back-btn { background: #95a5a6; box-shadow: 0 4px 15px rgba(149, 165, 166, 0.4); }
+        .option-btn { background: linear-gradient(to right, #11998e, #38ef7d); box-shadow: 0 4px 15px rgba(56, 239, 125, 0.4); margin-top: 12px; }
+        
+        /* Admin Inputs */
+        input {
+            width: 90%;
+            padding: 10px;
+            margin: 5px 0;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="login-screen" class="screen">
+        <h1>Quiz & Earn 🪙</h1>
+        <p style="color: #7f8c8d;">Login to save your progress!</p>
+        <button id="login-btn" style="background: #4285F4; box-shadow: 0 4px 15px rgba(66, 133, 244, 0.4);">
+            <i class="fab fa-google"></i> Login with Google
+        </button>
+    </div>
+
+    <div id="dashboard-screen" class="screen">
+        <i class="fas fa-cog" style="position: absolute; top: 15px; right: 15px; font-size: 24px; color: #7f8c8d; cursor: pointer;" onclick="openAdminPanel()"></i>
+        
+        <h1>Dashboard 📱</h1>
+        <div class="wallet-box">
+            <i class="fas fa-wallet"></i> Wallet: <span id="user-coins">0</span> 🪙
+        </div>
+        
+        <div class="menu-grid">
+            <div class="menu-card" id="card-play"><i class="fas fa-gamepad"></i><br>Play Game</div>
+            <div class="menu-card" id="card-redeem"><i class="fas fa-gift"></i><br>Redeem</div>
+            <div class="menu-card" id="card-profile" style="grid-column: span 2;"><i class="fas fa-user-circle"></i><br>My Profile</div>
+        </div>
+    </div>
+
+    <div id="quiz-screen" class="screen">
+        <h2 id="question-text">Loading Question...</h2>
+        <div id="options-container"></div>
+        <button class="back-btn" onclick="showScreen('dashboard-screen')"><i class="fas fa-arrow-left"></i> Back to Dashboard</button>
+    </div>
+
+    <div id="redeem-screen" class="screen">
+        <h2>Redeem Rewards 🎁</h2>
+        <p>1000 Coins = ₹10 Paytm Cash</p>
+        <button style="background: #e67e22;"><i class="fas fa-rupee-sign"></i> Redeem ₹10</button>
+        <button class="back-btn" onclick="showScreen('dashboard-screen')"><i class="fas fa-arrow-left"></i> Back</button>
+    </div>
+
+    <div id="profile-screen" class="screen">
+        <h2>My Profile 👤</h2>
+        <i class="fas fa-user-circle" style="font-size: 60px; color: #3498db; margin: 10px 0;"></i>
+        <h3 id="user-name" style="color: #2980b9;">Player Name</h3>
+        <p>Total Earning: <span id="profile-coins">0</span> 🪙</p>
+        <button style="background: #e74c3c;" onclick="logoutUser()"><i class="fas fa-sign-out-alt"></i> Logout</button>
+        <button class="back-btn" onclick="showScreen('dashboard-screen')"><i class="fas fa-arrow-left"></i> Back</button>
+    </div>
+
+    <div id="admin-screen" class="screen">
+        <h2>Admin Panel 🛠️</h2>
+        <p style="font-size: 12px; color: green;">Add New Quiz Questions to Database</p>
+        <input type="text" id="admin-q" placeholder="Type Question Here...">
+        <input type="text" id="admin-o1" placeholder="Option 1">
+        <input type="text" id="admin-o2" placeholder="Option 2">
+        <input type="text" id="admin-o3" placeholder="Option 3">
+        <input type="text" id="admin-o4" placeholder="Option 4">
+        <input type="text" id="admin-ans" placeholder="Type Correct Answer">
+        
+        <button id="add-q-btn" style="background: #27ae60;"><i class="fas fa-database"></i> Save to Database</button>
+        <button class="back-btn" onclick="showScreen('dashboard-screen')"><i class="fas fa-arrow-left"></i> Close Admin</button>
+    </div>
+
+    <script>
+        // Aapki Firebase Keys
+        const firebaseConfig = {
+            apiKey: "AIzaSyDFZ3Zybt8eeSQZb_K26C4I6JntTAeVbVw",
+            authDomain: "quize-reward-app-126c5.firebaseapp.com",
+            projectId: "quize-reward-app-126c5",
+            storageBucket: "quize-reward-app-126c5.firebasestorage.app",
+            messagingSenderId: "687013777451",
+            appId: "1:687013777451:web:8a92f808433c96871dda6e"
+        };
+
+        // Initialize Firebase Apps
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore(); // Database shuru kiya
+        const provider = new firebase.auth.GoogleAuthProvider();
+
+        let coins = 0;
+        let currentUserUid = null;
+        let questionsList = []; // Database wale questions yahan aayenge
+        let currentQuestionIndex = 0;
+
+        // Screen Navigation Function
+        function showScreen(screenId) {
+            let screens = document.getElementsByClassName('screen');
+            for(let i = 0; i < screens.length; i++) {
+                screens[i].style.display = 'none';
+            }
+            document.getElementById(screenId).style.display = 'block';
+        }
+
+        // --- 1. GOOGLE LOGIN AUR COINS SAVE LOGIC ---
+        document.getElementById("login-btn").addEventListener("click", function() {
+            auth.signInWithPopup(provider).then((result) => {
+                let user = result.user;
+                currentUserUid = user.uid;
+                document.getElementById("user-name").innerText = user.displayName; 
+
+                // Database se user ke purane coins check karna
+                db.collection("users").doc(user.uid).get().then((doc) => {
+                    if (doc.exists) {
+                        coins = doc.data().coins; // Purane coins load karo
+                    } else {
+                        coins = 0;
+                        // Naya user hai toh database me account banao
+                        db.collection("users").doc(user.uid).set({
+                            name: user.displayName,
+                            coins: 0
+                        });
+                    }
+                    updateCoinsUI();
+                    fetchQuestionsFromDB(); // Login hote hi questions download karo
+                    showScreen('dashboard-screen');
+                });
+            }).catch((error) => {
+                alert("Login Error: Please Host App on GitHub First. " + error.message);
+            });
+        });
+
+        function logoutUser() {
+            auth.signOut().then(() => {
+                currentUserUid = null;
+                coins = 0;
+                showScreen('login-screen');
+            });
+        }
+
+        function updateCoinsUI() {
+            document.getElementById("user-coins").innerText = coins;
+            document.getElementById("profile-coins").innerText = coins;
+            // Database me bhi save karo
+            if(currentUserUid) {
+                db.collection("users").doc(currentUserUid).update({ coins: coins });
+            }
+        }
+
+        // --- 2. ADMIN PANEL LOGIC ---
+        function openAdminPanel() {
+            let pass = prompt("Enter Admin Password:");
+            if (pass === "1234") { // Password 1234 hai
+                showScreen('admin-screen');
+            } else {
+                alert("Wrong Password! You are not Admin.");
+            }
+        }
+
+        document.getElementById("add-q-btn").addEventListener("click", function() {
+            let q = document.getElementById("admin-q").value;
+            let o1 = document.getElementById("admin-o1").value;
+            let o2 = document.getElementById("admin-o2").value;
+            let o3 = document.getElementById("admin-o3").value;
+            let o4 = document.getElementById("admin-o4").value;
+            let ans = document.getElementById("admin-ans").value;
+
+            if(!q || !o1 || !o2 || !o3 || !o4 || !ans) {
+                alert("Please fill all boxes!"); return;
+            }
+
+            // Save question to Database
+            db.collection("questions").add({
+                question: q,
+                options: [o1, o2, o3, o4],
+                answer: ans
+            }).then(() => {
+                alert("Question Saved Successfully! 🎉");
+                document.getElementById("admin-q").value = "";
+                document.getElementById("admin-o1").value = "";
+                document.getElementById("admin-o2").value = "";
+                document.getElementById("admin-o3").value = "";
+                document.getElementById("admin-o4").value = "";
+                document.getElementById("admin-ans").value = "";
+                fetchQuestionsFromDB(); // Naye questions dobara load karo
+            }).catch((error) => {
+                alert("Error saving: Did you turn on Firestore Test Mode? " + error.message);
+            });
+        });
+
+        // --- 3. QUIZ LOGIC WITH DATABASE ---
+        function fetchQuestionsFromDB() {
+            db.collection("questions").get().then((querySnapshot) => {
+                questionsList = [];
+                querySnapshot.forEach((doc) => {
+                    questionsList.push(doc.data());
+                });
+            });
+        }
+
+        document.getElementById("card-play").addEventListener("click", function() {
+            if(questionsList.length === 0) {
+                alert("Quiz is empty! Admin needs to add questions first.");
+                return;
+            }
+            currentQuestionIndex = 0;
+            showScreen('quiz-screen');
+            loadNextQuestion();
+        });
+
+        function loadNextQuestion() {
+            let container = document.getElementById("options-container");
+            container.innerHTML = "";
+            let currentQues = questionsList[currentQuestionIndex];
+            document.getElementById("question-text").innerText = currentQues.question;
+
+            currentQues.options.forEach(function(option) {
+                let btn = document.createElement("button");
+                btn.innerText = option;
+                btn.classList.add("option-btn"); 
+                
+                btn.addEventListener("click", function() {
+                    checkAnswer(option, currentQues.answer);
+                });
+                container.appendChild(btn);
+            });
+        }
+
+        function checkAnswer(selectedOption, correctAnswer) {
+            if (selectedOption === correctAnswer) {
+                alert("Sahi Jawab! 🎉 +10 Coins");
+                coins += 10; 
+                updateCoinsUI(); 
+            } else {
+                alert("Galat Jawab! 😔 Sahi tha: " + correctAnswer);
+            }
+
+            currentQuestionIndex++;
+            if (currentQuestionIndex < questionsList.length) {
+                loadNextQuestion(); 
+            } else {
+                alert("Quiz Khatam! Aapke total coins save ho gaye hain. 🏆");
+                showScreen('dashboard-screen');
+            }
+        }
+
+        // Dashboard Buttons
+        document.getElementById("card-redeem").addEventListener("click", () => showScreen('redeem-screen'));
+        document.getElementById("card-profile").addEventListener("click", () => showScreen('profile-screen'));
+
+    </script>
+</body>
+</html>
